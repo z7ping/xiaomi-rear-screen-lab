@@ -1,0 +1,55 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.z7ping.pixelworld'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.z7ping.pixelworld'
+        minSdk 26
+        targetSdk 35
+        versionCode 12
+        versionName '0.3.0-beta.1'
+    }
+    // CI must use the persistent project key; never fall back to a runner debug key.
+    def stableStore = System.getenv('PIXEL_WORLD_KEYSTORE')
+    def stablePassword = System.getenv('PIXEL_WORLD_KEYSTORE_PASSWORD')
+    // PR and fork validation never receives the official key and does not distribute APKs.
+    def validationOnly = System.getenv('PIXEL_WORLD_VALIDATION_ONLY') == 'true'
+    if (validationOnly && (stableStore || stablePassword)) {
+        throw new GradleException('Validation builds must not receive signing credentials')
+    }
+    if (System.getenv('GITHUB_ACTIONS') == 'true' && !validationOnly && (!stableStore || !stablePassword)) {
+        throw new GradleException('Persistent Pixel World signing configuration required in CI')
+    }
+    if (stableStore || stablePassword) {
+        if (!stableStore || !stablePassword || !file(stableStore).isFile()) {
+            throw new GradleException('Incomplete Pixel World signing configuration')
+        }
+        signingConfigs {
+            debug {
+                storeFile file(stableStore)
+                storeType 'PKCS12'
+                storePassword stablePassword
+                keyAlias 'pixel-world'
+                keyPassword stablePassword
+            }
+        }
+    }
+    buildTypes {
+        release {
+            // Preserve the installed application's certificate for official upgrades.
+            // No key in contributor builds: assembleRelease produces an unsigned APK.
+            if (stableStore && stablePassword) signingConfig signingConfigs.debug
+            debuggable false
+        }
+    }
+    buildFeatures { aidl true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'dev.rikka.shizuku:api:13.1.5'
+    implementation 'dev.rikka.shizuku:provider:13.1.5'
+}

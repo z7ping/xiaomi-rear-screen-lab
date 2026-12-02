@@ -1,0 +1,62 @@
+package com.z7ping.pixelworld;
+import java.time.LocalTime;
+public final class WorldStateTest {
+    private static void expect(boolean result,String description){ if(!result)throw new AssertionError(description); }
+    public static void main(String[] args){
+        expect(WorldState.weather(0)==WorldState.Weather.CLEAR,"clear");
+        expect(WorldState.weather(45)==WorldState.Weather.FOG,"fog");
+        expect(WorldState.weather(95)==WorldState.Weather.RAIN,"thunder");
+        expect(WorldState.weather(86)==WorldState.Weather.SNOW,"snow");
+        expect(WorldState.weather(-1)==WorldState.Weather.UNKNOWN,"unknown");
+        LocalTime rise=LocalTime.of(7,0),set=LocalTime.of(18,0);
+        expect(WorldState.light(LocalTime.of(6,59),rise,set)==WorldState.Light.NIGHT,"before sunrise");
+        expect(WorldState.light(LocalTime.of(7,0),rise,set)==WorldState.Light.DAY,"sunrise");
+        expect(WorldState.light(LocalTime.of(17,30),rise,set)==WorldState.Light.DUSK,"dusk");
+        expect(WorldState.light(LocalTime.of(18,30),rise,set)==WorldState.Light.NIGHT,"night");
+        expect(WorldState.season(12,35)==3,"north winter");
+        expect(WorldState.season(12,-35)==1,"south summer");
+        expect(Math.abs(WorldState.cameraMargin(904,572,true,false)-279)<1,"rear safe area");
+        expect(WorldState.cameraMargin(904,572,false,false)==0,"main screen");
+        expect(WorldState.cameraMargin(904,572,true,true)==0,"no double cutout");
+        expect(WorldState.cameraMargin(625,572,true,false)==0,"already cropped");
+        expect(WorldState.shouldRender(true,true,true),"visible rear activity renders even when paused");
+        expect(!WorldState.shouldRender(false,true,true),"stopped activity");
+        expect(!WorldState.shouldRender(true,false,true),"invisible activity");
+        expect(!WorldState.shouldRender(true,true,false),"screen off");
+        expect(WorldState.shouldKeepScreenOn(true,true,true,true),"rear visible and enabled");
+        expect(!WorldState.shouldKeepScreenOn(true,true,false,true),"never keep main screen on");
+        expect(!WorldState.shouldKeepScreenOn(true,true,true,false),"user disabled");
+        expect(!WorldState.shouldKeepScreenOn(false,true,true,true),"release when stopped");
+        expect(!WorldState.shouldKeepScreenOn(true,false,true,true),"release when invisible");
+        expect(WorldState.remainingFreshMillis(0,1800000)==1800000,"fresh cache");
+        expect(WorldState.remainingFreshMillis(60000,1800000)==1740000,"partial cache lifetime");
+        expect(WorldState.remainingFreshMillis(1800000,1800000)==0,"expired cache");
+        expect(WorldState.remainingFreshMillis(-1,1800000)==0,"future cache after clock change");
+        expect(WorldState.period(LocalTime.of(7,32),WorldState.Light.DAY)==WorldState.Period.MORNING,"morning");
+        expect(WorldState.period(LocalTime.of(14,28),WorldState.Light.DAY)==WorldState.Period.AFTERNOON,"afternoon");
+        expect(WorldState.period(LocalTime.of(18,16),WorldState.Light.DUSK)==WorldState.Period.DUSK,"dusk period");
+        expect(WorldState.period(LocalTime.of(23,8),WorldState.Light.NIGHT)==WorldState.Period.NIGHT,"night period");
+        expect(WorldState.activity(WorldState.Period.MORNING,WorldState.Weather.CLEAR,false)==WorldState.Activity.WATER,"water plants");
+        expect(WorldState.activity(WorldState.Period.AFTERNOON,WorldState.Weather.CLEAR,false)==WorldState.Activity.FISH,"fish");
+        expect(WorldState.activity(WorldState.Period.AFTERNOON,WorldState.Weather.CLEAR,true)==WorldState.Activity.WALK,"no fishing on ice");
+        expect(WorldState.activity(WorldState.Period.MORNING,WorldState.Weather.RAIN,false)==WorldState.Activity.WALK,"no watering in rain");
+        expect(WorldState.activity(WorldState.Period.DUSK,WorldState.Weather.CLEAR,false)==WorldState.Activity.HOME,"return home");
+        expect(WorldState.activity(WorldState.Period.NIGHT,WorldState.Weather.CLEAR,false)==WorldState.Activity.SLEEP,"sleep");
+        expect(WorldState.light(LocalTime.of(22,0),LocalTime.of(5,0),LocalTime.of(23,50))==WorldState.Light.DAY,"late sunset does not wrap");
+        expect(WorldState.confirmedDisplayId(0,0)==0,"confirmed main");
+        expect(WorldState.confirmedDisplayId(1,1)==1,"confirmed rear");
+        expect(WorldState.confirmedDisplayId(1,0)==-1,"window moves before activity");
+        expect(WorldState.confirmedDisplayId(0,1)==-1,"activity moves before window");
+        expect(WorldState.confirmedDisplayId(-1,1)==-1,"detached window");
+        expect(WorldState.confirmedDisplayId(1,-1)==-1,"unknown activity display");
+        expect(WorldState.confirmedDisplayId(-1,-1)==-1,"neither attached");
+        expect(WorldState.confirmedDisplayId(2,2)==-1,"unsupported display");
+        expect(WorldState.shouldShowWhenLocked(1,true,false,false),"confirmed rear scene may remain visible during lock");
+        expect(!WorldState.shouldShowWhenLocked(0,true,false,false),"never expose main display");
+        expect(!WorldState.shouldShowWhenLocked(-1,true,false,false),"revoke on uncertain migration");
+        expect(!WorldState.shouldShowWhenLocked(1,false,false,false),"never expose settings during lock");
+        expect(!WorldState.shouldShowWhenLocked(1,true,true,false),"revoke on destroy");
+        expect(!WorldState.shouldShowWhenLocked(1,true,false,true),"revoke when finishing");
+        System.out.println("WorldState tests passed");
+    }
+}

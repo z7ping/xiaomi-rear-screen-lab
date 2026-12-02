@@ -1,0 +1,14 @@
+Pixel World / Xiaomi Rear Screen Lab
+Project source: https://github.com/z7ping/xiaomi-rear-screen-lab
+Project-owned Android code: MIT (MIT.txt).
+
+Shizuku API/provider: RikkaW and contributors, MIT (Shizuku-API-MIT.txt).
+https://github.com/RikkaApps/Shizuku-API
+AndroidX annotation: Android Open Source Project and contributors, Apache License 2.0 (AndroidX-Apache-2.0.txt).
+https://github.com/androidx/androidx
+
+Weather / geocoding data: Open-Meteo, CC BY 4.0.
+https://open-meteo.com/
+https://creativecommons.org/licenses/by/4.0/
+This application selects and formats data for its scenes. Non-commercial free API terms apply; use appropriate service arrangements for commercial usage.
+MRSS and Shizuku apps are separate installations, not bundled with this APK.

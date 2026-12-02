@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Illustrative camera silhouette for front-screen preview only. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="202dp"
+    android:viewportWidth="320" android:viewportHeight="202">
+    <path android:fillColor="#293330" android:pathData="M48,12 A34,34 0,1 1,48 80 A34,34 0,1 1,48 12 M48,122 A34,34 0,1 1,48 190 A34,34 0,1 1,48 122"/>
+    <path android:fillColor="#090D10" android:pathData="M48,15 A31,31 0,1 1,48 77 A31,31 0,1 1,48 15 M48,125 A31,31 0,1 1,48 187 A31,31 0,1 1,48 125"/>
+    <path android:fillColor="#303D40" android:pathData="M48,29 A17,17 0,1 1,48 63 A17,17 0,1 1,48 29 M48,139 A17,17 0,1 1,48 173 A17,17 0,1 1,48 139"/>
+    <path android:fillColor="#162631" android:pathData="M48,32 A14,14 0,1 1,48 60 A14,14 0,1 1,48 32 M48,142 A14,14 0,1 1,48 170 A14,14 0,1 1,48 142"/>
+    <path android:fillColor="#4C6575" android:pathData="M44,35 A5,5 0,1 1,44 45 A5,5 0,1 1,44 35 M44,145 A5,5 0,1 1,44 155 A5,5 0,1 1,44 145"/>
+    <path android:fillColor="#6E756D" android:pathData="M48,93 A8,8 0,1 1,48 109 A8,8 0,1 1,48 93"/>
+    <path android:fillColor="#DFDDBB" android:pathData="M48,95 A6,6 0,1 1,48 107 A6,6 0,1 1,48 95"/>
+</vector>

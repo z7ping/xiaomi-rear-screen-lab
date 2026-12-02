@@ -1,0 +1,23 @@
+**/dist/
+**/__pycache__/
+**/.gradle/
+**/build/
+**/local.properties
+
+# Private signing material, diagnostic data and generated packages
+**/*.p12
+**/*.jks
+**/*.keystore
+**/*.key
+**/*.pem
+**/password.txt
+**/*signing-secret*.txt
+**/pixel-world-diagnostics*.txt
+**/last-rear-diagnostics.txt
+**/*.apk
+**/*.log
+**/.env
+**/.env.local
+
+# Local ADB diagnostic snapshots
+**/rear-diagnostics-*/

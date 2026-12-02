@@ -1,0 +1,181 @@
+name: Pixel World Android
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/pixel-world/android/**'
+      - '.github/workflows/pixel-world-android.yml'
+  pull_request:
+    paths:
+      - 'apps/pixel-world/android/**'
+      - '.github/workflows/pixel-world-android.yml'
+  workflow_dispatch:
+    inputs:
+      prepare_release:
+        description: 'Create a draft beta Release (maintainer reviews and publishes manually)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.repository == 'z7ping/xiaomi-rear-screen-lab' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/pixel-world/android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: 'false'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Run pure Java state tests
+        run: |
+          mkdir -p build/state-tests
+          javac -d build/state-tests app/src/main/java/com/z7ping/pixelworld/WorldState.java tests/WorldStateTest.java
+          java -cp build/state-tests com.z7ping.pixelworld.WorldStateTest
+      - name: Build with persistent signing key
+        env:
+          PREPARE_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.prepare_release }}
+          PIXEL_WORLD_SIGNING_BUNDLE: ${{ secrets.PIXEL_WORLD_SIGNING_BUNDLE }}
+          PIXEL_WORLD_KEYSTORE_B64: ${{ secrets.PIXEL_WORLD_KEYSTORE_B64 }}
+          PIXEL_WORLD_KEYSTORE_PASSWORD: ${{ secrets.PIXEL_WORLD_KEYSTORE_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected_cert=""
+          if [[ -n "$PIXEL_WORLD_SIGNING_BUNDLE" ]]; then
+            if [[ -n "$PIXEL_WORLD_KEYSTORE_B64" || -n "$PIXEL_WORLD_KEYSTORE_PASSWORD" ]]; then
+              echo "::error::Both signing formats are configured. Keep the original signing identity; do not switch keys."
+              exit 1
+            fi
+            {
+              IFS= read -r PIXEL_WORLD_KEYSTORE_PASSWORD
+              IFS= read -r PIXEL_WORLD_KEYSTORE_B64
+            } <<< "$PIXEL_WORLD_SIGNING_BUNDLE"
+            PIXEL_WORLD_KEYSTORE_PASSWORD="${PIXEL_WORLD_KEYSTORE_PASSWORD%$'\r'}"
+            PIXEL_WORLD_KEYSTORE_B64="${PIXEL_WORLD_KEYSTORE_B64%$'\r'}"
+            if [[ ! "$PIXEL_WORLD_KEYSTORE_PASSWORD" =~ ^[0-9a-f]{64}$ || ! "$PIXEL_WORLD_KEYSTORE_B64" =~ ^[A-Za-z0-9+/]+={0,2}$ ]]; then
+              echo "::error::Invalid signing bundle format. Copy the complete original two-line file into the secret."
+              exit 1
+            fi
+            printf '::add-mask::%s\n' "$PIXEL_WORLD_KEYSTORE_PASSWORD"
+            printf '::add-mask::%s\n' "$PIXEL_WORLD_KEYSTORE_B64"
+            expected_cert="a912d290bc3a3090db83ef31bdf712bd716435f096734b303ab45695c4d1461a"
+          elif [[ -z "$PIXEL_WORLD_KEYSTORE_B64" || -z "$PIXEL_WORLD_KEYSTORE_PASSWORD" ]]; then
+            echo "::error::Persistent signing key missing. Configure PIXEL_WORLD_SIGNING_BUNDLE in repository Actions Secrets using the original signing file."
+            exit 1
+          fi
+          unset PIXEL_WORLD_SIGNING_BUNDLE
+          umask 077
+          export PIXEL_WORLD_KEYSTORE="$RUNNER_TEMP/pixel-world-signing.p12"
+          export PIXEL_WORLD_KEYSTORE_PASSWORD
+          trap 'rm -f "$PIXEL_WORLD_KEYSTORE"' EXIT
+          printf '%s' "$PIXEL_WORLD_KEYSTORE_B64" | base64 --decode > "$PIXEL_WORLD_KEYSTORE"
+          unset PIXEL_WORLD_KEYSTORE_B64
+          cert=$(keytool -exportcert -storetype PKCS12 -keystore "$PIXEL_WORLD_KEYSTORE" -storepass:env PIXEL_WORLD_KEYSTORE_PASSWORD -alias pixel-world | sha256sum | cut -d' ' -f1)
+          if [[ -n "$expected_cert" && "$cert" != "$expected_cert" ]]; then
+            echo "::error::Unexpected signing certificate. Restore the original signing bundle; do not generate a replacement."
+            exit 1
+          fi
+          gradle --no-daemon :app:assembleDebug
+          verified=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk)
+          printf '%s\n' "$verified"
+          actual=$(printf '%s\n' "$verified" | awk '/Signer #1 certificate SHA-256 digest:/{print $NF}')
+          if [[ "$actual" != "$cert" ]]; then
+            echo "::error::APK signer differs from the configured signing key."
+            exit 1
+          fi
+          if [[ "$PREPARE_RELEASE" == "true" ]]; then
+            gradle --no-daemon :app:assembleRelease
+            release=app/build/outputs/apk/release/app-release.apk
+            release_cert=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$release" | awk '/Signer #1 certificate SHA-256 digest:/{print $NF}')
+            if [[ "$release_cert" != "$cert" ]]; then
+              echo "::error::Release APK certificate mismatch."
+              exit 1
+            fi
+            mkdir -p "$RUNNER_TEMP/pixel-world-release"
+            cp "$release" "$RUNNER_TEMP/pixel-world-release/Pixel-World.apk"
+            (cd "$RUNNER_TEMP/pixel-world-release" && sha256sum Pixel-World.apk > SHA256SUMS.txt)
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pixel-world-debug
+          path: apps/pixel-world/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.prepare_release
+        with:
+          name: pixel-world-release
+          path: ${{ runner.temp }}/pixel-world-release/
+          if-no-files-found: error
+  validate:
+    # No release secrets, no publishing, no signed distribution.
+    if: github.event_name != 'workflow_dispatch' || github.repository != 'z7ping/xiaomi-rear-screen-lab' || github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/pixel-world/android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: 'false'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Verify contributor changes without signing
+        env:
+          PIXEL_WORLD_VALIDATION_ONLY: 'true'
+        run: |
+          mkdir -p build/state-tests
+          javac -d build/state-tests app/src/main/java/com/z7ping/pixelworld/WorldState.java tests/WorldStateTest.java
+          java -cp build/state-tests com.z7ping.pixelworld.WorldStateTest
+          gradle --no-daemon :app:assembleRelease
+  draft-release:
+    needs: build
+    if: github.repository == 'z7ping/xiaomi-rear-screen-lab' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.prepare_release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: pixel-world-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: pixel-world-release
+          path: release-assets
+      - name: Create draft beta release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -n "s/^[[:space:]]*versionName '\([^']*\)'/\1/p" apps/pixel-world/android/app/build.gradle)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]] || { echo "Expected beta version"; exit 1; }
+          (cd release-assets && sha256sum -c SHA256SUMS.txt)
+          tag="pixel-world-v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::error::Release already exists. Review the existing release; refusing to replace assets."
+            exit 1
+          fi
+          gh release create "$tag" release-assets/Pixel-World.apk release-assets/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --title "Pixel World v$version" --draft --prerelease \
+            --notes-file docs/pixel-world-beta-release.md

@@ -25,7 +25,7 @@ import rikka.shizuku.Shizuku;
 /** Explicit collection, private retained snapshot, then Android's document picker. */
 final class DiagnosticExport {
     private static final int PERMISSION = 6041, SAVE = 6042;
-    private final MainActivity activity;
+    private final WorldActivity activity;
     private final Handler main=new Handler(Looper.getMainLooper());
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private final AtomicFile report;
@@ -63,7 +63,7 @@ final class DiagnosticExport {
         }
     };
 
-    DiagnosticExport(MainActivity activity){
+    DiagnosticExport(WorldActivity activity){
         this.activity=activity;
         report=new AtomicFile(new File(activity.getFilesDir(),"last-rear-diagnostics.txt"));
         args=new Shizuku.UserServiceArgs(new ComponentName(activity,DiagnosticService.class))

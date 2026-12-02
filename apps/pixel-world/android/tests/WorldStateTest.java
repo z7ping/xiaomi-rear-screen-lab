@@ -57,6 +57,11 @@ public final class WorldStateTest {
         expect(!WorldState.shouldShowWhenLocked(1,false,false,false),"never expose settings during lock");
         expect(!WorldState.shouldShowWhenLocked(1,true,true,false),"revoke on destroy");
         expect(!WorldState.shouldShowWhenLocked(1,true,false,true),"revoke when finishing");
+        expect(WorldState.useRearWindow(true,1),"dedicated scene on rear");
+        expect(!WorldState.useRearWindow(true,0),"staging on main has no rear flags");
+        expect(!WorldState.useRearWindow(true,-1),"migration has no rear flags");
+        expect(!WorldState.useRearWindow(false,1),"settings task never receives rear flags");
+        expect(!WorldState.useRearWindow(false,0),"settings on main");
         System.out.println("WorldState tests passed");
     }
 }

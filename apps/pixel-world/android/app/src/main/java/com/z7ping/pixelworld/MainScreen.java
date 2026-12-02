@@ -29,19 +29,18 @@ final class MainScreen {
     private final Context context;
     private final FrameLayout root;
     private final ScrollView scroll;
-    private final VillageView rearScene;
     private final LinearLayout page, header, settings;
     private final FrameLayout preview;
     private final ImageView cameraOverlay;
     private final TextView themePill, weatherLabel, cityValue, themeValue;
     private final Switch keepSwitch, lockSwitch;
     private final java.util.function.Consumer<Boolean> keepChanged;
-    private boolean rear, updating;
+    private boolean updating;
     private int insetLeft,insetTop,insetRight,insetBottom;
 
-    MainScreen(Context context,VillageView village,VillageView rearScene,Runnable city,Runnable theme,
+    MainScreen(Context context,VillageView village,Runnable city,Runnable theme,
                java.util.function.Consumer<Boolean> keep,java.util.function.Consumer<Boolean> lockVisibility,Runnable project,Runnable diagnostics){
-        this.context=context;keepChanged=keep;this.rearScene=rearScene;
+        this.context=context;keepChanged=keep;
         root=new FrameLayout(context);root.setBackgroundColor(PAGE);
         scroll=new ScrollView(context);
         scroll.setFillViewport(true);
@@ -50,8 +49,6 @@ final class MainScreen {
         page=vertical();page.setBackgroundColor(PAGE);
         scroll.addView(page,new ScrollView.LayoutParams(-1,-2));
         root.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
-        root.addView(rearScene,new FrameLayout.LayoutParams(-1,-1));
-        rearScene.setVisibility(View.GONE);
         header=new LinearLayout(context);header.setOrientation(LinearLayout.HORIZONTAL);header.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout titles=vertical();
         TextView title=text("像素世界",26,INK,true);titles.addView(title);
@@ -105,7 +102,7 @@ final class MainScreen {
         Button projectButton=button("投放到背屏",true,project);
         add(settings,projectButton,dp(50),18,0);
         LinearLayout footer=new LinearLayout(context);footer.setGravity(Gravity.CENTER_VERTICAL);
-        TextView hint=text("使用 MRSS 快捷开关",12,MUTED,false);
+        TextView hint=text("先打开场景，再用 MRSS",12,MUTED,false);
         footer.addView(hint,new LinearLayout.LayoutParams(0,-2,1));
         Button log=button("故障诊断 ›",false,diagnostics);
         footer.addView(log,new LinearLayout.LayoutParams(-2,dp(48)));
@@ -118,24 +115,9 @@ final class MainScreen {
     }
 
     View root(){return root;}
-    VillageView activeScene(VillageView front){return rear?rearScene:front;}
     void setSafeInsets(int l,int t,int r,int b){
         insetLeft=l;insetTop=t;insetRight=r;insetBottom=b;
         applyPadding();resizePreview();
-    }
-    void setRearMode(boolean enabled){
-        if(rear==enabled)return;
-        rear=enabled;
-        // Switch only sibling visibility, never resize or reparent the active rear scene.
-        if(rear){
-            rearScene.setVisibility(View.VISIBLE);
-            scroll.setVisibility(View.GONE);
-        }else{
-            scroll.setVisibility(View.VISIBLE);
-            rearScene.setVisibility(View.GONE);
-            resizePreview();
-        }
-        root.requestLayout();
     }
     void update(String theme,String city,String status,boolean keep,boolean lockVisibility){
         setText(themePill,theme);
@@ -167,7 +149,6 @@ final class MainScreen {
         page.setPadding(dp(16),dp(20),dp(16),dp(12));
     }
     private void resizePreview(){
-        if(rear)return;
         int w=scroll.getWidth()-scroll.getPaddingLeft()-scroll.getPaddingRight()-page.getPaddingLeft()-page.getPaddingRight();
         int h=Math.round(w*202f/320f);
         if(w<=0||h<=0)return;

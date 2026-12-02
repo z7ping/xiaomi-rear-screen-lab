@@ -63,6 +63,7 @@ final class WorldState {
     static int confirmedDisplayId(int windowId,int activityId){
         return windowId==activityId&&(windowId==0||windowId==1)?windowId:-1;
     }
+    static boolean useRearWindow(boolean dedicatedRear,int displayId){return dedicatedRear&&displayId==1;}
     static boolean shouldShowWhenLocked(int displayId,boolean rearScene,boolean destroyed,boolean finishing){
         return displayId==1 && rearScene && !destroyed && !finishing;
     }

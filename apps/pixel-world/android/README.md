@@ -57,8 +57,9 @@ java -cp build/state-tests com.z7ping.pixelworld.WorldStateTest
 
 ## 维护者构建与发行
 
-- Push / PR 自动运行无签名凭据的验证构建，不分发 APK。
-- 在 [Actions](https://github.com/z7ping/xiaomi-rear-screen-lab/actions/workflows/pixel-world-android.yml) 手动运行 main 分支的签名构建，生成可供测试的固定签名 APK；勾选 `prepare_release` 可额外生成 Release 草稿及 SHA256SUMS.txt。
+- 官方仓库 main 分支提交 Android 工程或构建工作流变更时，自动运行测试、生成并校验固定签名 APK，上传 `pixel-world-debug` artifact（包含 `app-debug.apk`）。
+- PR / Fork 仅执行无正式签名凭据的验证构建，不分发 APK。
+- 仍可在 [Actions](https://github.com/z7ping/xiaomi-rear-screen-lab/actions/workflows/pixel-world-android.yml) 手动运行 main 分支的签名构建；仅手动勾选 `prepare_release` 才额外生成 Release 草稿及 SHA256SUMS.txt。
 - 首次配置新仓库需要在 [Actions Secrets](https://github.com/z7ping/xiaomi-rear-screen-lab/settings/secrets/actions) 恢复原有 `PIXEL_WORLD_SIGNING_BUNDLE`，或原有 `PIXEL_WORLD_KEYSTORE_B64` 与 `PIXEL_WORLD_KEYSTORE_PASSWORD`（两种格式只选其一）。不得重新生成密钥用于覆盖升级。
 - 签名构建验证证书指纹；待覆盖升级及真机回归通过后，维护者手动公开 Release 草稿。密钥和密码绝不提交 Git 或分享给其他人。
 

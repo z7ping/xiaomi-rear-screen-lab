@@ -13,147 +13,111 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.Switch;
 import android.widget.TextView;
 
-/**
- * Native front-screen layout following the approved full-scene prototype.
- * Both scene Views stay attached to separate containers. Rear mode never
- * uses the ScrollView or its measured height, scroll position or focus.
- */
+/** Native front-screen dashboard; the dedicated rear Activity has its own view. */
 final class MainScreen {
     private static final int PAGE=0xfffafbf8, INK=0xff263c33, MUTED=0xff6e8174;
-    private static final int ACCENT=0xff345d47, GREEN=0xff527e60, BORDER=0xffe1e7df;
+    private static final int ACCENT=0xff345d47, BORDER=0xffe1e7df;
     private static final int WHITE=0xffffffff, PILL=0xffe3ebdf;
     private final Context context;
-    private final FrameLayout root;
-    private final ScrollView scroll;
-    private final LinearLayout page, header, settings;
-    private final FrameLayout preview;
-    private final ImageView cameraOverlay;
-    private final TextView themePill, weatherLabel, cityValue, themeValue;
-    private final Switch keepSwitch, lockSwitch;
-    private final java.util.function.Consumer<Boolean> keepChanged;
-    private boolean updating;
+    private final FrameLayout root, previewSlot, preview;
+    private final LinearLayout page;
+    private final TextView weatherLabel,cityValue,themeValue;
+    private final Button timeButton,weatherButton,seasonButton;
     private int insetLeft,insetTop,insetRight,insetBottom;
 
     MainScreen(Context context,VillageView village,Runnable city,Runnable theme,
-               java.util.function.Consumer<Boolean> keep,java.util.function.Consumer<Boolean> lockVisibility,Runnable project,Runnable diagnostics){
-        this.context=context;keepChanged=keep;
+               java.util.function.IntConsumer previewChoice,Runnable rearSettings,Runnable project,Runnable diagnostics){
+        this.context=context;
         root=new FrameLayout(context);root.setBackgroundColor(PAGE);
-        scroll=new ScrollView(context);
-        scroll.setFillViewport(true);
-        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        scroll.setVerticalScrollBarEnabled(false);
         page=vertical();page.setBackgroundColor(PAGE);
-        scroll.addView(page,new ScrollView.LayoutParams(-1,-2));
-        root.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
-        header=new LinearLayout(context);header.setOrientation(LinearLayout.HORIZONTAL);header.setGravity(Gravity.CENTER_VERTICAL);
+        root.addView(page,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout header=new LinearLayout(context);header.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout titles=vertical();
         TextView title=text("像素世界",26,INK,true);titles.addView(title);
         TextView en=text("PIXEL WORLD",11,MUTED,false);en.setLetterSpacing(.12f);titles.addView(en);
         header.addView(titles,new LinearLayout.LayoutParams(0,-2,1));
-        themePill=text("田园小屋",12,ACCENT,false);
-        themePill.setPadding(dp(10),dp(7),dp(10),dp(7));themePill.setBackground(shape(PILL,7,0));
-        header.addView(themePill,new LinearLayout.LayoutParams(-2,-2));
-        add(page,header,-2,0,16);
+        Button settingsButton=button("背屏设置",false,rearSettings);
+        header.addView(settingsButton,new LinearLayout.LayoutParams(-2,dp(48)));
+        add(page,header,-2,0,8);
 
-        preview=new FrameLayout(context);
-        preview.setBackground(shape(0xff95acb9,12,0));preview.setClipToOutline(true);
-        preview.addView(village,new FrameLayout.LayoutParams(-1,-1));
-        cameraOverlay=new ImageView(context);cameraOverlay.setImageResource(R.drawable.rear_camera_preview);
-        cameraOverlay.setScaleType(ImageView.ScaleType.FIT_XY);
-        cameraOverlay.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        preview.addView(cameraOverlay,new FrameLayout.LayoutParams(-1,-1));
-        add(page,preview,dp(200),0,0);
-
-        settings=vertical();add(page,settings,-2,0,0);
-        LinearLayout summary=new LinearLayout(context);summary.setGravity(Gravity.CENTER_VERTICAL);
-        weatherLabel=text("天气待同步",12,MUTED,false);
-        weatherLabel.setMaxLines(2);weatherLabel.setEllipsize(TextUtils.TruncateAt.END);
-        summary.addView(weatherLabel,new LinearLayout.LayoutParams(0,-2,1));
-        TextView previewLabel=text("背屏预览",12,MUTED,false);
-        summary.addView(previewLabel);add(settings,summary,-2,10,0);
-
-        section(settings,"世界设置");
         LinearLayout world=card();
         cityValue=row(world,"天气城市","选择城市",city);
         divider(world);
         themeValue=row(world,"场景主题","田园小屋",theme);
-        divider(world);
-        // No unsupported manual time override: reflect the actual live behavior.
-        infoRow(world,"昼夜同步","自动跟随");
-        add(settings,world,-2,0,0);
+        add(page,world,-2,0,8);
 
-        section(settings,"背屏设置");
-        LinearLayout rearSettings=card();
-        keepSwitch=settingSwitch("应用辅助常亮",keepChanged);
-        rearSettings.addView(keepSwitch,new LinearLayout.LayoutParams(-1,-2));
-        divider(rearSettings);
-        lockSwitch=settingSwitch("锁屏时允许背屏显示",lockVisibility);
-        rearSettings.addView(lockSwitch,new LinearLayout.LayoutParams(-1,-2));
-        TextView lockHint=text("兼容性选项：如果锁屏后恢复原生背屏，可关闭此项进行对照。",12,MUTED,false);
-        add(rearSettings,lockHint,-2,0,10);
-        divider(rearSettings);
-        infoRow(rearSettings,"投屏及常亮服务","MRSS");
-        add(settings,rearSettings,-2,0,0);
+        // Allocate only remaining height to preview; fit the original 320:202
+        // composition inside it without clipping, including landscape/short windows.
+        previewSlot=new FrameLayout(context);
+        page.addView(previewSlot,new LinearLayout.LayoutParams(-1,0,1));
+        preview=new FrameLayout(context);
+        preview.setBackground(shape(0xff95acb9,12,0));preview.setClipToOutline(true);
+        preview.addView(village,new FrameLayout.LayoutParams(-1,-1));
+        ImageView cameraOverlay=new ImageView(context);cameraOverlay.setImageResource(R.drawable.rear_camera_preview);
+        cameraOverlay.setScaleType(ImageView.ScaleType.FIT_XY);
+        cameraOverlay.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        preview.addView(cameraOverlay,new FrameLayout.LayoutParams(-1,-1));
+        previewSlot.addView(preview,new FrameLayout.LayoutParams(0,0,Gravity.CENTER));
+        previewSlot.addOnLayoutChangeListener((view,l,t,r,b,ol,ot,or,ob)->resizePreview());
+
+        LinearLayout summary=new LinearLayout(context);summary.setGravity(Gravity.CENTER_VERTICAL);
+        weatherLabel=text("天气待同步",12,MUTED,false);
+        weatherLabel.setSingleLine(true);weatherLabel.setEllipsize(TextUtils.TruncateAt.END);
+        summary.addView(weatherLabel,new LinearLayout.LayoutParams(0,-2,1));
+        TextView previewLabel=text("背屏预览 · 仅主屏",12,MUTED,false);
+        summary.addView(previewLabel);add(page,summary,-2,6,2);
+
+        LinearLayout controls=new LinearLayout(context);controls.setGravity(Gravity.CENTER_VERTICAL);
+        timeButton=button("昼夜 · 自动",false,()->previewChoice.accept(0));
+        weatherButton=button("天气 · 自动",false,()->previewChoice.accept(1));
+        seasonButton=button("季节 · 自动",false,()->previewChoice.accept(2));
+        for(Button control:new Button[]{timeButton,weatherButton,seasonButton}){
+            control.setSingleLine(true);control.setEllipsize(TextUtils.TruncateAt.END);
+            controls.addView(control,new LinearLayout.LayoutParams(0,dp(48),1));
+        }
+        add(page,controls,-2,0,6);
 
         Button projectButton=button("投放到背屏",true,project);
-        add(settings,projectButton,dp(50),18,0);
+        add(page,projectButton,dp(50),0,0);
         LinearLayout footer=new LinearLayout(context);footer.setGravity(Gravity.CENTER_VERTICAL);
-        TextView hint=text("先打开场景，再用 MRSS",12,MUTED,false);
+        TextView hint=text("Open-Meteo · CC BY 4.0",11,MUTED,false);
+        hint.setSingleLine(true);hint.setEllipsize(TextUtils.TruncateAt.END);
         footer.addView(hint,new LinearLayout.LayoutParams(0,-2,1));
         Button log=button("故障诊断 ›",false,diagnostics);
         footer.addView(log,new LinearLayout.LayoutParams(-2,dp(48)));
-        add(settings,footer,-2,4,0);
-        TextView attribution=text("天气数据：Open-Meteo · CC BY 4.0",11,MUTED,false);
-        add(settings,attribution,-2,2,0);
-
-        scroll.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->resizePreview());
+        add(page,footer,-2,2,0);
         applyPadding();
     }
 
     View root(){return root;}
     void setSafeInsets(int l,int t,int r,int b){
         insetLeft=l;insetTop=t;insetRight=r;insetBottom=b;
-        applyPadding();resizePreview();
+        applyPadding();
     }
     void update(String theme,String city,String status,boolean keep,boolean lockVisibility){
-        setText(themePill,theme);
         setText(themeValue,theme);
         setText(cityValue,city==null?"选择城市":city);
         String summary=city==null?status:city.split(" · ",2)[0]+" · "+status;
         setText(weatherLabel,summary);
-        updating=true;
-        try{
-            if(keepSwitch.isChecked()!=keep)keepSwitch.setChecked(keep);
-            if(lockSwitch.isChecked()!=lockVisibility)lockSwitch.setChecked(lockVisibility);
-        }
-        finally{updating=false;}
     }
-    private Switch settingSwitch(String title,java.util.function.Consumer<Boolean> changed){
-        Switch control=new Switch(context);
-        control.setText(title);control.setTextSize(14);control.setTextColor(INK);
-        control.setMinHeight(dp(52));control.setGravity(Gravity.CENTER_VERTICAL);
-        control.setThumbTintList(ColorStateList.valueOf(WHITE));
-        control.setTrackTintList(new ColorStateList(
-            new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},
-            new int[]{GREEN,0xffcfd7ce}));
-        control.setOnCheckedChangeListener((button,checked)->{if(!updating)changed.accept(checked);});
-        return control;
+    void setPreviewLabels(String time,String weather,String season){
+        setText(timeButton,"昼夜 · "+time);
+        setText(weatherButton,"天气 · "+weather);
+        setText(seasonButton,"季节 · "+season);
     }
     private void applyPadding(){
-        // Insets are applied to the main UI only; rear scene uses its own cutout logic.
-        scroll.setPadding(insetLeft,insetTop,insetRight,insetBottom);
-        page.setPadding(dp(16),dp(20),dp(16),dp(12));
+        root.setPadding(insetLeft,insetTop,insetRight,insetBottom);
+        page.setPadding(dp(16),dp(12),dp(16),dp(8));
     }
     private void resizePreview(){
-        int w=scroll.getWidth()-scroll.getPaddingLeft()-scroll.getPaddingRight()-page.getPaddingLeft()-page.getPaddingRight();
-        int h=Math.round(w*202f/320f);
+        int w=previewSlot.getWidth(),h=previewSlot.getHeight();
         if(w<=0||h<=0)return;
-        LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)preview.getLayoutParams();
-        if(lp.height!=h){lp.height=h;preview.setLayoutParams(lp);}
+        int width=Math.min(w,Math.round(h*320f/202f));
+        int height=Math.min(h,Math.round(width*202f/320f));
+        FrameLayout.LayoutParams lp=(FrameLayout.LayoutParams)preview.getLayoutParams();
+        if(lp.width!=width||lp.height!=height){lp.width=width;lp.height=height;preview.setLayoutParams(lp);}
     }
     private int dp(float n){return Math.round(n*context.getResources().getDisplayMetrics().density);}
     private LinearLayout vertical(){LinearLayout v=new LinearLayout(context);v.setOrientation(LinearLayout.VERTICAL);return v;}
@@ -168,9 +132,6 @@ final class MainScreen {
     private void setText(TextView v,String s){if(!s.contentEquals(v.getText()))v.setText(s);}
     private void add(LinearLayout parent,View child,int height,int top,int bottom){
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,height);p.topMargin=dp(top);p.bottomMargin=dp(bottom);parent.addView(child,p);
-    }
-    private void section(LinearLayout parent,String s){
-        TextView title=text(s,12,MUTED,true);add(parent,title,-2,18,8);
     }
     private LinearLayout card(){
         LinearLayout v=vertical();v.setBackground(shape(WHITE,12,BORDER));v.setPadding(dp(12),0,dp(12),0);return v;
@@ -195,11 +156,6 @@ final class MainScreen {
         row.setBackground(new RippleDrawable(ColorStateList.valueOf(0x15527e60),null,shape(WHITE,4,0)));
         row.setFocusable(true);row.setOnClickListener(v->click.run());
         return val;
-    }
-    private void infoRow(LinearLayout parent,String title,String value){
-        LinearLayout row=rowBase(parent,title);TextView val=text(value,13,MUTED,false);
-        val.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.leftMargin=dp(12);row.addView(val,lp);
     }
     private Button button(String title,boolean primary,Runnable click){
         Button b=new Button(context);b.setText(title);b.setAllCaps(false);b.setTextSize(primary?15:13);

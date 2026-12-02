@@ -18,6 +18,12 @@ final class VillageView extends View {
     private WeatherClient.Place place;
     private WeatherClient.Snapshot weather;
     private boolean failed,busy;
+    private WorldState.PreviewTime previewTime=WorldState.PreviewTime.LIVE;
+    private WorldState.PreviewWeather previewWeather=WorldState.PreviewWeather.LIVE;
+    private WorldState.PreviewSeason previewSeason=WorldState.PreviewSeason.LIVE;
+    void setPreview(WorldState.PreviewTime time,WorldState.PreviewWeather weather,WorldState.PreviewSeason season){
+        previewTime=time;previewWeather=weather;previewSeason=season;invalidate();
+    }
     private Runnable displayStateListener;
     void setDisplayStateListener(Runnable listener) { displayStateListener=listener; }
     private void notifyDisplayState() {
@@ -66,6 +72,15 @@ final class VillageView extends View {
         WorldState.Light light=WorldState.light(now.toLocalTime(),weather==null?LocalTime.of(6,0):weather.sunrise,weather==null?LocalTime.of(18,0):weather.sunset);
         WorldState.Weather kind=weather==null?WorldState.Weather.UNKNOWN:WorldState.weather(weather.code);
         int season=WorldState.season(now.getMonthValue(),place==null?0:place.lat);
+        // Do not allow front-screen demo state to alter an actual rear scene.
+        boolean demo=!rear&&(previewTime!=WorldState.PreviewTime.LIVE||
+            previewWeather!=WorldState.PreviewWeather.LIVE||previewSeason!=WorldState.PreviewSeason.LIVE);
+        if(demo){
+            now=now.with(previewTime.resolveTime(now.toLocalTime()));
+            light=previewTime.resolveLight(light);
+            kind=previewWeather.resolve(kind);
+            season=previewSeason.resolve(season);
+        }
         int step=(int)((android.os.SystemClock.elapsedRealtime()/500)%72000);
         c.drawColor(light==WorldState.Light.NIGHT?0xff24344e:0xff95acb9);
         c.save();c.translate(x,y);c.scale(scale,scale);c.clipRect(0,0,320,202);
@@ -83,7 +98,9 @@ final class VillageView extends View {
         int ink=light==WorldState.Light.NIGHT?0xfff3e9d3:0xff304c4d;
         text(c,now.format(CLOCK),left,top+size,size,ink,true,right-left);
         String status;
-        if(place==null)status="点击设置天气城市";
+        if(demo)status="预览 · "+(previewWeather==WorldState.PreviewWeather.LIVE?"实时天气":previewWeather.label)
+                +" · "+(previewSeason==WorldState.PreviewSeason.LIVE?"实时季节":previewSeason.label);
+        else if(place==null)status=rear?"未设置天气城市":"点击设置天气城市";
         else if(weather==null)status=failed?"天气获取失败 · 自动重试":busy?"正在获取天气…":"天气待同步";
         else {
             long age=System.currentTimeMillis()-weather.fetched;

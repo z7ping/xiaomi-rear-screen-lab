@@ -51,6 +51,9 @@ abstract class WorldActivity extends Activity {
     private final ThemeRegistry themes=new ThemeRegistry();
     private WorldTheme selectedTheme;
     private MainScreen screen;
+    private WorldState.PreviewTime previewTime=WorldState.PreviewTime.LIVE;
+    private WorldState.PreviewWeather previewWeather=WorldState.PreviewWeather.LIVE;
+    private WorldState.PreviewSeason previewSeason=WorldState.PreviewSeason.LIVE;
     private Boolean rearMode;
     private int appliedWindowDisplay=-1;
     private WeatherClient.Place place;
@@ -139,7 +142,7 @@ abstract class WorldActivity extends Activity {
     }
     private void buildScreen(){
         screen=new MainScreen(this,village,this::chooseCity,this::chooseTheme,
-            this::setKeepRearOn,this::setLockVisibility,this::showProjectionHelp,this::showDiagnosticOptions);
+            this::choosePreview,this::showRearSettings,this::showProjectionHelp,this::showDiagnosticOptions);
         root=screen.root();setContentView(root);
         if(Build.VERSION.SDK_INT>=30){
             getWindow().setDecorFitsSystemWindows(false);
@@ -150,6 +153,46 @@ abstract class WorldActivity extends Activity {
             });
         }
         updateSettings();
+    }
+    private void choosePreview(int dimension){
+        if(dedicatedRear()||!canShowDialog()||confirmedDisplayId()!=0)return;
+        String title;String[] labels;int checked;
+        if(dimension==0){
+            title="预览昼夜";WorldState.PreviewTime[] values=WorldState.PreviewTime.values();
+            labels=new String[values.length];for(int i=0;i<values.length;i++)labels[i]=values[i].label;
+            checked=previewTime.ordinal();
+        }else if(dimension==1){
+            title="预览天气";WorldState.PreviewWeather[] values=WorldState.PreviewWeather.values();
+            labels=new String[values.length];for(int i=0;i<values.length;i++)labels[i]=values[i].label;
+            checked=previewWeather.ordinal();
+        }else{
+            title="预览季节";WorldState.PreviewSeason[] values=WorldState.PreviewSeason.values();
+            labels=new String[values.length];for(int i=0;i<values.length;i++)labels[i]=values[i].label;
+            checked=previewSeason.ordinal();
+        }
+        showDialog(new AlertDialog.Builder(this).setTitle(title)
+            .setSingleChoiceItems(labels,checked,(dialog,which)->{
+                if(dimension==0)previewTime=WorldState.PreviewTime.values()[which];
+                else if(dimension==1)previewWeather=WorldState.PreviewWeather.values()[which];
+                else previewSeason=WorldState.PreviewSeason.values()[which];
+                applyPreview();dialog.dismiss();
+            }).setNeutralButton("恢复实时",(dialog,which)->{
+                previewTime=WorldState.PreviewTime.LIVE;previewWeather=WorldState.PreviewWeather.LIVE;
+                previewSeason=WorldState.PreviewSeason.LIVE;applyPreview();
+            }).setNegativeButton("取消",null).create());
+    }
+    private void applyPreview(){
+        village.setPreview(previewTime,previewWeather,previewSeason);
+        screen.setPreviewLabels(previewTime.label,previewWeather.label,previewSeason.label);
+    }
+    private void showRearSettings(){
+        if(dedicatedRear()||!canShowDialog()||confirmedDisplayId()!=0)return;
+        String[] items={"应用辅助常亮","锁屏时允许背屏显示"};
+        boolean[] checked={keepRearOn,lockVisibilityEnabled};
+        showDialog(new AlertDialog.Builder(this).setTitle("背屏设置")
+            .setMultiChoiceItems(items,checked,(dialog,which,enabled)->{
+                if(which==0)setKeepRearOn(enabled);else setLockVisibility(enabled);
+            }).setPositiveButton("完成",null).create());
     }
     private void buildRearScreen(){
         android.widget.FrameLayout frame=new android.widget.FrameLayout(this);

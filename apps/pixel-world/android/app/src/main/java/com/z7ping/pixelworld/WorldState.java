@@ -7,6 +7,28 @@ final class WorldState {
     enum Light { DAY, DUSK, NIGHT }
     enum Period { MORNING, AFTERNOON, DUSK, NIGHT }
     enum Activity { WATER, FISH, WALK, HOME, SLEEP }
+    // Preview state is transient and never written to the shared weather/preferences.
+    enum PreviewTime {
+        LIVE("自动",null,null), DAY("白天",LocalTime.NOON,Light.DAY),
+        DUSK("黄昏",LocalTime.of(17,45),Light.DUSK), NIGHT("夜晚",LocalTime.of(22,0),Light.NIGHT);
+        final String label; final LocalTime time; final Light light;
+        PreviewTime(String label,LocalTime time,Light light){this.label=label;this.time=time;this.light=light;}
+        LocalTime resolveTime(LocalTime actual){return time==null?actual:time;}
+        Light resolveLight(Light actual){return light==null?actual:light;}
+    }
+    enum PreviewWeather {
+        LIVE("自动",null), CLEAR("晴",Weather.CLEAR), CLOUD("阴",Weather.CLOUD),
+        RAIN("雨",Weather.RAIN), SNOW("雪",Weather.SNOW), FOG("雾",Weather.FOG);
+        final String label; final Weather kind;
+        PreviewWeather(String label,Weather kind){this.label=label;this.kind=kind;}
+        Weather resolve(Weather actual){return kind==null?actual:kind;}
+    }
+    enum PreviewSeason {
+        LIVE("自动",-1), SPRING("春",0), SUMMER("夏",1), AUTUMN("秋",2), WINTER("冬",3);
+        final String label; final int season;
+        PreviewSeason(String label,int season){this.label=label;this.season=season;}
+        int resolve(int actual){return season<0?actual:season;}
+    }
     static Period period(LocalTime now,Light light){
         if(light==Light.NIGHT)return Period.NIGHT;
         if(light==Light.DUSK)return Period.DUSK;

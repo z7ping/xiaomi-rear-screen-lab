@@ -68,3 +68,9 @@ java -cp build/state-tests com.z7ping.pixelworld.WorldStateTest
 ### 0.3.0-beta.2 背屏兼容性
 
 根据 2026-12-02 真机日志，锁屏时系统 SubScreenLauncher 抢占任务，随后 MRSS 结束监控；根因尚不能归结为单一配置。参考 MRSS V3.3.2 及 [Magic Rear](https://github.com/896kb/ai-usage-companion) 的公开 Manifest 设计，应用和专用背屏 Activity 声明 `miui.rear.policy=1`，主屏/背屏采用不同 Activity 和 taskAffinity。同进程共享天气缓存及设置，不增加跨进程服务、自动抢占或权限；MRSS 不变。使用快捷开关而非 MRSS 按包名的 URI，避免同包双任务查找歧义。日志增加 Activity 名及 taskId。新入口打开场景准备页，仅确认 display=1 时启用背屏全屏和锁屏可见；返回主屏恢复准备页。验证独立任务投放、主屏设置同步、锁屏静置、返回、故障导出。
+
+### 0.3.0-beta.3 主屏预览
+
+- 首页不再使用整页 ScrollView；预览按可用空间等比例适配，投屏、诊断、城市与主题入口保留，低频兼容设置移至「背屏设置」弹窗。
+- 预览支持独立切换昼夜、天气、季节，选择「恢复实时」恢复三个维度。仅改变本次主屏预览，不写入共享设置或真实天气缓存，不改变实际背屏。主题注册仍只有田园小屋，不显示未实现的主题。
+- 真机验收：正常字号及系统大字、短屏、预览按钮、恢复实时、城市与主题切换、常亮及锁屏设置、投屏和诊断。原始会话原型未完整取回，不能声明逐像素还原。

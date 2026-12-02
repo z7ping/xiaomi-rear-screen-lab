@@ -62,6 +62,13 @@ public final class WorldStateTest {
         expect(!WorldState.useRearWindow(true,-1),"migration has no rear flags");
         expect(!WorldState.useRearWindow(false,1),"settings task never receives rear flags");
         expect(!WorldState.useRearWindow(false,0),"settings on main");
+        expect(WorldState.PreviewTime.LIVE.resolveTime(rise).equals(rise),"live preview time");
+        expect(WorldState.PreviewTime.NIGHT.resolveTime(rise).equals(LocalTime.of(22,0)),"night preview time");
+        expect(WorldState.PreviewTime.DUSK.resolveLight(WorldState.Light.DAY)==WorldState.Light.DUSK,"dusk preview light");
+        expect(WorldState.PreviewWeather.LIVE.resolve(WorldState.Weather.CLOUD)==WorldState.Weather.CLOUD,"live preview weather");
+        expect(WorldState.PreviewWeather.SNOW.resolve(WorldState.Weather.CLEAR)==WorldState.Weather.SNOW,"snow preview");
+        expect(WorldState.PreviewSeason.LIVE.resolve(2)==2,"live preview season");
+        expect(WorldState.PreviewSeason.WINTER.resolve(0)==3,"winter preview");
         System.out.println("WorldState tests passed");
     }
 }

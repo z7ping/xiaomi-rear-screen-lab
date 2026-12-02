@@ -6,8 +6,8 @@ android {
         applicationId 'com.z7ping.pixelworld'
         minSdk 26
         targetSdk 35
-        versionCode 13
-        versionName '0.3.0-beta.2'
+        versionCode 14
+        versionName '0.3.0-beta.3'
     }
     // CI must use the persistent project key; never fall back to a runner debug key.
     def stableStore = System.getenv('PIXEL_WORLD_KEYSTORE')

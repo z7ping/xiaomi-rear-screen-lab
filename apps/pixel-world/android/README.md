@@ -3,7 +3,7 @@
 ## 安装与使用
 
 1. 按[免 Root 配置教程](../../../docs/rootless-setup.md)启动 Shizuku，配置 MRSS，先验证系统计算器可投放。
-2. 从 [Releases](https://github.com/z7ping/xiaomi-rear-screen-lab/releases) 下载已公开的 `Pixel-World.apk`。开发测试包可从 [Actions](https://github.com/z7ping/xiaomi-rear-screen-lab/actions/workflows/pixel-world-android.yml) 的成功签名构建中下载 `pixel-world-debug`，解压后安装 `app-debug.apk`。尚无成功签名构建时请勿安装未验证的包。
+2. 从 [Releases](https://github.com/z7ping/xiaomi-rear-screen-lab/releases) 下载已公开的 `Pixel-World.apk`。维护者登录 GitHub 后可在 [Releases](https://github.com/z7ping/xiaomi-rear-screen-lab/releases) 的 `Pixel World … · Test build` 草稿中直接下载 `Pixel-World.apk`，无需解压；成功构建的 Actions Summary 也提供草稿入口。尚无成功签名构建时请勿安装未验证的包。
 3. 打开像素世界，点击天气城市设置，搜索并选择城市。
 4. 点击像素世界「投放到背屏」打开独立场景准备页，再下拉控制中心点击 MRSS 的「切换至背屏」。不要直接把主屏设置页投到背屏。
 5. 打开桌面像素世界图标可独立进入设置；结束投屏使用 MRSS 通知，返回后的场景准备页按返回键退出。
@@ -57,7 +57,7 @@ java -cp build/state-tests com.z7ping.pixelworld.WorldStateTest
 
 ## 维护者构建与发行
 
-- 官方仓库 main 分支提交 Android 工程或构建工作流变更时，自动运行测试、生成并校验固定签名 APK，上传 `pixel-world-debug` artifact（包含 `app-debug.apk`）。
+- 官方仓库 main 分支提交 Android 工程或构建工作流变更时，自动运行测试、生成并校验固定签名 APK，自动更新独立的 `pixel-world-test` Release 草稿，直接下载 `Pixel-World.apk`（附 SHA256SUMS.txt）。测试草稿不公开、不覆盖正式发行；Actions 内部传输 artifact 仍是 ZIP，无需下载它。
 - PR / Fork 仅执行无正式签名凭据的验证构建，不分发 APK。
 - 仍可在 [Actions](https://github.com/z7ping/xiaomi-rear-screen-lab/actions/workflows/pixel-world-android.yml) 手动运行 main 分支的签名构建；仅手动勾选 `prepare_release` 才额外生成 Release 草稿及 SHA256SUMS.txt。
 - 首次配置新仓库需要在 [Actions Secrets](https://github.com/z7ping/xiaomi-rear-screen-lab/settings/secrets/actions) 恢复原有 `PIXEL_WORLD_SIGNING_BUNDLE`，或原有 `PIXEL_WORLD_KEYSTORE_B64` 与 `PIXEL_WORLD_KEYSTORE_PASSWORD`（两种格式只选其一）。不得重新生成密钥用于覆盖升级。

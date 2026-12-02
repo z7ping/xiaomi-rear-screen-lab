@@ -106,10 +106,19 @@ jobs:
             cp "$release" "$RUNNER_TEMP/pixel-world-release/Pixel-World.apk"
             (cd "$RUNNER_TEMP/pixel-world-release" && sha256sum Pixel-World.apk > SHA256SUMS.txt)
           fi
+      - name: Prepare named test APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/pixel-world-test"
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/pixel-world-test/Pixel-World.apk"
+          (cd "$RUNNER_TEMP/pixel-world-test" && sha256sum Pixel-World.apk > SHA256SUMS.txt)
+      # Internal transport between jobs; install from the draft Release instead.
       - uses: actions/upload-artifact@v4
         with:
-          name: pixel-world-debug
-          path: apps/pixel-world/android/app/build/outputs/apk/debug/app-debug.apk
+          name: pixel-world-test-handoff
+          path: ${{ runner.temp }}/pixel-world-test/
+          retention-days: 3
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
@@ -118,6 +127,54 @@ jobs:
           name: pixel-world-release
           path: ${{ runner.temp }}/pixel-world-release/
           if-no-files-found: error
+  test-download:
+    needs: build
+    if: github.repository == 'z7ping/xiaomi-rear-screen-lab' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: pixel-world-test-download
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: pixel-world-test-handoff
+          path: test-assets
+      - name: Update maintainer-only test download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd test-assets && sha256sum -c SHA256SUMS.txt)
+          tag=pixel-world-test
+          version=$(sed -n "s/^[[:space:]]*versionName '\([^']*\)'/\1/p" apps/pixel-world/android/app/build.gradle)
+          [[ -n "$version" ]] || { echo "::error::Version missing"; exit 1; }
+          title="Pixel World v$version · Test build"
+          printf '自动签名测试包，仅供维护者真机验证。\n\n提交：%s\n构建：%s/%s/actions/runs/%s\n\n<!-- test-run: %s -->\n' "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_NUMBER" > test-notes.md
+          # Find the existing release by exact tag, including unpublished drafts.
+          existing=$(gh release list --limit 100 --json tagName,isDraft --jq '.[] | select(.tagName == "pixel-world-test") | .isDraft')
+          if [[ "$existing" == "false" ]]; then
+            echo "::error::Test tag is already published; refusing to overwrite a public release."
+            exit 1
+          fi
+          if [[ "$existing" == "true" ]]; then
+            prior=$(gh release view "$tag" --json body --jq .body | sed -n 's/.*<!-- test-run: \([0-9][0-9]*\) -->.*/\1/p')
+            if [[ "$prior" =~ ^[0-9]+$ ]] && (( prior > GITHUB_RUN_NUMBER )); then
+              echo "A newer test build is already available; skipping."
+              exit 0
+            fi
+            gh release upload "$tag" test-assets/Pixel-World.apk test-assets/SHA256SUMS.txt --clobber
+            gh release edit "$tag" --title "$title" --target "$GITHUB_SHA" --notes-file test-notes.md
+          else
+            gh release create "$tag" test-assets/Pixel-World.apk test-assets/SHA256SUMS.txt \
+              --target "$GITHUB_SHA" --title "$title" --draft --prerelease --notes-file test-notes.md
+          fi
+          url=$(gh release view "$tag" --json url --jq .url)
+          printf '### [Download Pixel-World.apk from the test draft](%s)\n\nVersion: %s\n' "$url" "$version" >> "$GITHUB_STEP_SUMMARY"
   validate:
     # No release secrets, no publishing, no signed distribution.
     if: github.repository != 'z7ping/xiaomi-rear-screen-lab' || github.ref != 'refs/heads/main' || (github.event_name != 'push' && github.event_name != 'workflow_dispatch')
